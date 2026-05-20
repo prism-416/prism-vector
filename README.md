@@ -1,69 +1,106 @@
 # prism-vector
 
-Cloud-agnostic serverless template for document chunking, Gemini embedding, and pgvector upsert.
+OCI Functions worker for Prizmatic embedding jobs.
 
-## Why this template
+The worker is driven by events and writes results back through the main API. It does not connect directly to the application database.
 
-- Core vector pipeline is independent from cloud providers.
-- Entry points are split into provider adapters (AWS/GCP/Azure/OCI).
-- Domain customization is isolated via domain adapter registry.
-- Package management is standardized with `uv`.
+Chunking uses `semantic-text-splitter` with `tiktoken` token counts. Embeddings use PydanticAI's `Embedder` with Gemini embedding models.
 
-## Project layout
+## API contract
 
-```text
-src/
-├─ entrypoints/
-│  ├─ handler.py                  # Cloud-agnostic core request handler
-│  ├─ lambda_handler.py           # Backward-compatible AWS alias
-│  └─ providers/
-│     ├─ aws_lambda.py
-│     ├─ gcp_http.py
-│     ├─ azure_function.py
-│     └─ oci_function.py
-├─ pipelines/
-├─ models/
-├─ services/
-├─ chunkers/
-├─ embedders/
-├─ repositories/
-├─ db/
-└─ utils/
-```
+The worker uses the `/dev` API documented at `https://api.prizmatic.app/dev/docs`:
 
-## Package management with uv
+- `POST /projects/{projectId}/embedding-jobs/claim`
+- `PATCH /projects/{projectId}/embedding-jobs/{embeddingJobId}`
+- `POST /projects/{projectId}/documents/{documentId}/chunks`
+- `POST /projects/{projectId}/documents/{documentId}/chunks/embeddings`
+- `PUT /projects/{projectId}/work-items/{itemId}/embedding`
+
+Document jobs append chunks first, then append embeddings using the returned chunk IDs.
+
+## Setup
 
 ```bash
-uv sync
-```
-
-Optional cloud adapter dependencies:
-
-```bash
-uv sync --extra gcp
-uv sync --extra azure
 uv sync --extra oci
 ```
 
-## Environment
+Create `.env` from `.env.example` and set `PRISM_API_TOKEN` plus the embedding API key.
 
-1. Copy `.env.example` to `.env`
-2. Fill Gemini and Postgres values
+## OCI entry point
 
-## Domain template usage
+```text
+src/entrypoints/providers/oci_function.py:handler
+```
 
-1. Copy `src/models/domain_template.py` adapter
-2. Set a unique `key` (for example: `legal-doc`, `support-ticket`)
-3. Register adapter in `VectorUpsertPipeline` (`self._domains.register(...)`)
-4. Send request with matching `domain`
+The Dockerfile uses the OCI Python FDK command:
 
-This keeps domain logic isolated so the same template works across projects.
+```text
+fdk /app/src/entrypoints/providers/oci_function.py handler
+```
 
-## Provider entry points
+## Event payloads
 
-- AWS Lambda: `src.entrypoints.providers.aws_lambda.handler`
-- Google Cloud Functions: `src.entrypoints.providers.gcp_http.handler`
-- Azure Functions: `src.entrypoints.providers.azure_function.main`
-- Oracle Cloud Functions: `src.entrypoints.providers.oci_function.handler`
+Direct job event:
 
-All adapters call `src.entrypoints.handler.handle_payload`, so business logic remains provider-neutral.
+```json
+{
+  "projectId": "project-uuid",
+  "embeddingJobId": "job-uuid",
+  "jobType": "document",
+  "targetId": "document-uuid",
+  "objectName": "projects/project-uuid/documents/document-uuid/source.md",
+  "model": "gemini-embedding-001",
+  "dimensions": 1536
+}
+```
+
+Inline document text is also supported:
+
+```json
+{
+  "projectId": "project-uuid",
+  "jobType": "document",
+  "targetId": "document-uuid",
+  "text": "# Document\n\nContent to chunk and embed."
+}
+```
+
+Claim mode:
+
+```json
+{
+  "action": "claim",
+  "projectId": "project-uuid",
+  "jobTypes": ["document", "work_item"],
+  "limit": 10
+}
+```
+
+OCI Object Storage events are supported when the object name follows this pattern:
+
+```text
+projects/{projectId}/documents/{documentId}/...
+```
+
+Set `GEMINI_API_KEY` or `GOOGLE_API_KEY` for embeddings. Set `OCI_OBJECT_STORAGE_BUCKET` and `OCI_OBJECT_STORAGE_NAMESPACE`, or let the event provide `bucketName` and `namespace`.
+
+## Source layout
+
+The worker modules are flat under `src/`:
+
+```text
+src/
+  api_client.py
+  chunking.py
+  embeddings.py
+  event_parser.py
+  worker.py
+  worker_handler.py
+  entrypoints/providers/oci_function.py
+```
+
+## Validation
+
+```bash
+uv run pytest
+```

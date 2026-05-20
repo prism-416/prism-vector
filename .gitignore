@@ -1,46 +1,15 @@
-# Python
+.venv/
+.uv-cache/
 __pycache__/
 *.py[cod]
-*.pyo
-*.pyd
-.Python
-
-# Virtual environments
-.venv/
-venv/
-env/
-
-# Build / packaging
-build/
-dist/
 *.egg-info/
-.eggs/
-pip-wheel-metadata/
-
-# Tool caches
-.mypy_cache/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.idea/
 .coverage
-.coverage.*
 htmlcov/
-
-# Jupyter
-.ipynb_checkpoints/
-
-# Environment files
 .env
 .env.*
 !.env.example
-
-# OS / editor
 .DS_Store
-Thumbs.db
-.idea/
-.vscode/
-
-# Logs
-*.log
-
-# uv
-uv.lock

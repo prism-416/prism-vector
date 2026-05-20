@@ -1,26 +1,32 @@
 [project]
 name = "prism-vector"
 version = "0.1.0"
-description = "Cloud-agnostic serverless vectorization worker template"
+description = "OCI Functions worker for Prizmatic chunking and embedding jobs"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+  "httpx>=0.27.0",
+  "pydantic-ai-slim[google]>=1.0.0",
   "pydantic>=2.8.0",
   "pydantic-settings>=2.4.0",
-  "pydantic-ai>=0.0.13",
-  "psycopg[binary]>=3.2.0",
-  "requests>=2.32.0",
+  "semantic-text-splitter>=0.25.0",
+  "tiktoken>=0.7.0",
 ]
 
 [project.optional-dependencies]
-aws = []
-gcp = ["functions-framework>=3.8.0"]
-azure = ["azure-functions>=1.21.0"]
-oci = ["fdk>=0.1.98"]
+oci = [
+  "fdk>=0.1.98",
+  "oci>=2.129.0",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
 
 [tool.uv]
-dev-dependencies = []
-
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+package = false
