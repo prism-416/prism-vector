@@ -3,18 +3,16 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from src.entrypoints.handler import handle_payload
+from worker_handler import handle_event
 
 
 def handler(ctx: Any, data: Any = None):
     raw_payload = "{}"
     if data is not None:
-        # OCI FDK passes request body as a stream-like object.
         raw_payload = data.getvalue().decode("utf-8")
 
-    response_payload = handle_payload(raw_payload)
+    response_payload = handle_event(raw_payload)
 
-    # Import locally so fdk is optional in non-OCI deployments.
     from fdk import response
 
     return response.Response(
